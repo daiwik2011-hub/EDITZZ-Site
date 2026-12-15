@@ -1,230 +1,265 @@
-import { AnimatePresence, motion } from 'framer-motion'
-import { Cpu, Film, Sparkles } from 'lucide-react'
-import { useState } from 'react'
-import { CREATOR_MODES, type StudioTab } from '../data/presets'
+import {
+  AnimatePresence,
+  motion,
+  useMotionValueEvent,
+  useScroll,
+  useTransform,
+} from 'framer-motion'
+import { forwardRef, useImperativeHandle, useRef, useState } from 'react'
+import { STUDIO_STAGES, type StudioTab } from '../data/presets'
 import { AppShowcaseSlot } from './AppShowcaseSlot'
-import { ArchetypeVisual } from './ArchetypeVisuals'
 
-const TABS: StudioTab[] = ['Media', 'Director', 'Render']
+export interface StudioPreviewHandle {
+  jumpToTab: (tab: StudioTab) => void
+}
 
-export function StudioPreview() {
-  const [activeTab, setActiveTab] = useState<StudioTab>('Director')
-  const [activeModeId, setActiveModeId] = useState(CREATOR_MODES[0].id)
+const STAGE_SCROLL_RATIOS = [0.05, 0.37, 0.69, 0.96]
 
-  const activeMode =
-    CREATOR_MODES.find((mode) => mode.id === activeModeId) ?? CREATOR_MODES[0]
+export const StudioPreview = forwardRef<StudioPreviewHandle>(function StudioPreview(
+  _props,
+  ref,
+) {
+  const containerRef = useRef<HTMLDivElement | null>(null)
+  const manualLockUntilRef = useRef(0)
+  const [activeIndex, setActiveIndex] = useState(0)
+
+  const { scrollYProgress } = useScroll({
+    target: containerRef,
+    offset: ['start start', 'end end'],
+  })
+
+  const scrollZoom = useTransform(
+    scrollYProgress,
+    [0, 0.25, 0.5, 0.75, 1],
+    [0.99, 1.018, 0.995, 1.018, 1],
+  )
+
+  useMotionValueEvent(scrollYProgress, 'change', (latest) => {
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) return
+    if (Date.now() < manualLockUntilRef.current) return
+
+    if (latest < 0.25) {
+      setActiveIndex(0)
+    } else if (latest < 0.5) {
+      setActiveIndex(1)
+    } else if (latest < 0.75) {
+      setActiveIndex(2)
+    } else {
+      setActiveIndex(3)
+    }
+  })
+
+  const selectStage = (index: number, scrollToStage = true) => {
+    const clamped = Math.max(0, Math.min(STUDIO_STAGES.length - 1, index))
+    setActiveIndex(clamped)
+    manualLockUntilRef.current = Date.now() + 950
+
+    if (!scrollToStage || !containerRef.current || typeof window === 'undefined') {
+      return
+    }
+
+    if (window.innerWidth < 1024) {
+      containerRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      return
+    }
+
+    const rect = containerRef.current.getBoundingClientRect()
+    const containerTop = window.scrollY + rect.top
+    const scrollableDistance = Math.max(
+      0,
+      containerRef.current.offsetHeight - window.innerHeight,
+    )
+    const targetY =
+      containerTop + scrollableDistance * STAGE_SCROLL_RATIOS[clamped]
+    window.scrollTo({ top: targetY, behavior: 'smooth' })
+  }
+
+  useImperativeHandle(ref, () => ({
+    jumpToTab(tab: StudioTab) {
+      const idx = STUDIO_STAGES.findIndex((stage) => stage.tab === tab)
+      if (idx !== -1) {
+        selectStage(idx, true)
+      }
+    },
+  }))
+
+  const activeStage = STUDIO_STAGES[activeIndex] ?? STUDIO_STAGES[0]
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 28 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.15 }}
-      transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-      className="w-full max-w-7xl mx-auto"
+    <section
+      id="studio-walkthrough"
+      ref={containerRef}
+      className="relative px-4 sm:px-6 lg:min-h-[340vh]"
     >
-      <div className="glass-surface rounded-3xl p-6 sm:p-10 lg:p-12 shadow-[0_36px_110px_rgba(0,0,0,0.75)]">
-        {/* Clean 3-Tab Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-6 pb-8 mb-8 border-b border-white/[0.08]">
-          <div>
-            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
-              EDITZZ Studio
-            </h2>
-            <p className="text-lg text-white/55 mt-1">
-              One workspace from raw folder to master export.
-            </p>
-          </div>
+      <div className="lg:sticky lg:top-20 lg:min-h-[calc(100vh-5.5rem)] flex items-center py-12 lg:py-4">
+        <div className="w-full max-w-7xl mx-auto">
+          <div className="relative rounded-[2rem] border border-white/[0.1] bg-[#050508]/85 backdrop-blur-2xl p-5 sm:p-8 lg:p-10 shadow-[0_40px_120px_rgba(0,0,0,0.85)] overflow-hidden">
+            {/* Ambient Stage Glow */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-32 left-1/2 -translate-x-1/2 h-80 w-[640px] max-w-full rounded-full blur-[130px] transition-colors duration-700"
+              style={{
+                background: `radial-gradient(circle, ${activeStage.accentColor}26 0%, rgba(168,85,247,0.14) 55%, transparent 100%)`,
+              }}
+            />
 
-          <div
-            role="tablist"
-            aria-label="Studio workspace views"
-            className="inline-flex items-center rounded-full bg-black/50 border border-white/[0.08] p-1.5 self-start sm:self-auto gap-1"
-          >
-            {TABS.map((tab) => {
-              const active = activeTab === tab
-              return (
-                <button
-                  key={tab}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setActiveTab(tab)}
-                  className={`relative rounded-full px-6 py-2.5 text-lg font-medium transition-all cursor-pointer border ${
-                    active
-                      ? 'text-white border-cyan-400/50 bg-white/[0.04] shadow-[0_0_30px_rgba(6,182,212,0.16)]'
-                      : 'text-white/55 hover:text-white border-transparent'
-                  }`}
-                >
-                  <span>{tab}</span>
-                </button>
-              )
-            })}
-          </div>
-        </div>
-
-        {/* Large Visual Stage */}
-        <AnimatePresence mode="wait">
-          {activeTab === 'Media' && (
-            <motion.div
-              key="media"
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.25 }}
-              className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch"
-            >
-              <div className="lg:col-span-7 rounded-3xl bg-black/45 border border-white/[0.08] p-8 flex flex-col justify-between min-h-[360px]">
-                <div className="flex items-center gap-3 text-xl font-semibold text-white">
-                  <Film className="h-6 w-6 text-[#8B5CF6]" />
-                  <span>Indexed Camera Pool</span>
-                </div>
-
-                <div className="space-y-4 my-8">
-                  {[
-                    { file: 'A004_Main_Camera.mov', role: 'Peak-Motion Hook' },
-                    { file: 'A009_B_Roll_120fps.mov', role: 'Speed-Ramp Cut' },
-                    { file: 'B002_Clean_Dialogue.mov', role: 'Voice Track' },
-                  ].map((clip) => (
-                    <div
-                      key={clip.file}
-                      className="rounded-2xl bg-white/[0.04] border border-white/[0.07] px-6 py-4 flex items-center justify-between gap-4"
-                    >
-                      <span className="text-lg font-medium text-white truncate">{clip.file}</span>
-                      <span className="text-lg text-[#67E8F9] shrink-0">{clip.role}</span>
-                    </div>
-                  ))}
-                </div>
-
-                <p className="text-lg text-white/55">
-                  Scans footage and spoken audio locally with zero cloud uploads.
+            {/* Header + 4 Step Pills */}
+            <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5 pb-6 mb-7 border-b border-white/[0.08]">
+              <div>
+                <p className="text-sm font-semibold uppercase tracking-[0.2em] text-[#00F0FF] mb-1">
+                  Interactive Studio Walkthrough
                 </p>
+                <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
+                  One Native Workspace. Four Precision Stages.
+                </h2>
               </div>
 
-              <div className="lg:col-span-5 rounded-3xl bg-black/45 border border-white/[0.08] p-8 flex flex-col justify-between min-h-[360px]">
-                <div className="flex items-center justify-between">
-                  <span className="text-xl font-semibold text-white">Beat Grid</span>
-                  <span className="text-xl font-semibold text-[#67E8F9]">118 BPM</span>
-                </div>
-
-                <div className="h-40 rounded-2xl bg-white/[0.03] border border-white/[0.06] px-5 py-6 flex items-end gap-1.5">
-                  {Array.from({ length: 24 }).map((_, idx) => {
-                    const heightPct = 28 + ((idx * 19) % 64)
-                    const isDownbeat = idx % 4 === 0
-                    return (
-                      <div
-                        key={idx}
-                        className={`flex-1 rounded-t-md ${
-                          isDownbeat
-                            ? 'bg-gradient-to-t from-[#8B5CF6] to-[#06B6D4]'
-                            : 'bg-white/15'
-                        }`}
-                        style={{ height: `${heightPct}%` }}
-                      />
-                    )
-                  })}
-                </div>
-
-                <p className="text-lg text-white/55">
-                  Every transient is locked to the millisecond before assembly begins.
-                </p>
-              </div>
-            </motion.div>
-          )}
-
-          {activeTab === 'Director' && (
-            <motion.div
-              key="director"
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.25 }}
-              className="space-y-8"
-            >
-              {/* Interactive Mode Switcher inside Director Preview */}
-              <div className="flex flex-wrap items-center gap-3">
-                {CREATOR_MODES.map((mode) => {
-                  const selected = mode.id === activeMode.id
+              <div
+                role="tablist"
+                aria-label="Studio walkthrough stages"
+                className="flex flex-wrap items-center gap-1.5 rounded-full bg-black/65 border border-white/[0.09] p-1.5 self-start lg:self-auto"
+              >
+                {STUDIO_STAGES.map((stage, idx) => {
+                  const isActive = idx === activeIndex
                   return (
                     <button
-                      key={mode.id}
+                      key={stage.tab}
                       type="button"
-                      onClick={() => setActiveModeId(mode.id)}
-                      className={`rounded-full px-5 py-2.5 text-lg font-medium transition-all cursor-pointer border ${
-                        selected
-                          ? 'text-white border-cyan-400/50 bg-white/[0.04] shadow-[0_0_30px_rgba(6,182,212,0.16)]'
-                          : 'text-white/55 border-white/[0.08] bg-black/30 hover:text-white'
+                      role="tab"
+                      aria-selected={isActive}
+                      onClick={() => selectStage(idx, true)}
+                      className={`relative rounded-full px-4 sm:px-5 py-2 text-sm sm:text-base font-semibold transition-colors cursor-pointer ${
+                        isActive
+                          ? 'text-white'
+                          : 'text-white/50 hover:text-white/90'
                       }`}
                     >
-                      {mode.title}
+                      {isActive && (
+                        <motion.span
+                          layoutId="studio-walkthrough-pill"
+                          transition={{ type: 'spring', stiffness: 400, damping: 32 }}
+                          className="absolute inset-0 rounded-full border bg-white/[0.06]"
+                          style={{
+                            borderColor: `${stage.accentColor}88`,
+                            boxShadow: `0 0 26px ${stage.accentColor}30`,
+                          }}
+                        />
+                      )}
+                      <span className="relative z-10">{stage.pillLabel}</span>
                     </button>
                   )
                 })}
               </div>
+            </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-                <div className="lg:col-span-7">
-                  <AppShowcaseSlot
-                    screenshotAlt={`EDITZZ ${activeMode.title} timeline`}
-                    fallback={<ArchetypeVisual modeId={activeMode.id} />}
+            {/* Stage Callout + Curved AMOLED Desktop Screenshot */}
+            <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-9 items-center">
+              {/* Left Column: Stage Step List & Active Feature Callout */}
+              <div className="lg:col-span-4 space-y-4">
+                <div className="grid grid-cols-2 lg:grid-cols-1 gap-2.5">
+                  {STUDIO_STAGES.map((stage, idx) => {
+                    const isActive = idx === activeIndex
+                    return (
+                      <button
+                        key={stage.tab}
+                        type="button"
+                        onClick={() => selectStage(idx, true)}
+                        className={`text-left rounded-2xl px-4 py-3 transition-all duration-300 cursor-pointer border ${
+                          isActive
+                            ? 'bg-white/[0.05] border-white/20 shadow-[0_12px_36px_rgba(0,0,0,0.45)]'
+                            : 'bg-black/35 border-white/[0.06] opacity-55 hover:opacity-90'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-orbitron text-xs font-bold tracking-widest text-white/60">
+                            {stage.step}
+                          </span>
+                          <span
+                            className="h-2 w-2 rounded-full transition-opacity"
+                            style={{
+                              backgroundColor: stage.accentColor,
+                              opacity: isActive ? 1 : 0.25,
+                              boxShadow: isActive
+                                ? `0 0 12px ${stage.accentColor}`
+                                : 'none',
+                            }}
+                          />
+                        </div>
+                        <p className="mt-1 text-base sm:text-lg font-bold text-white">
+                          {stage.tab}
+                        </p>
+                      </button>
+                    )
+                  })}
+                </div>
+
+                {/* Active Stage Feature Callout */}
+                <div className="rounded-2xl bg-black/55 border border-white/[0.09] p-5 min-h-[168px] flex flex-col justify-between">
+                  <AnimatePresence mode="wait">
+                    <motion.div
+                      key={activeStage.tab}
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -8 }}
+                      transition={{ duration: 0.24 }}
+                      className="space-y-2.5"
+                    >
+                      <span
+                        className="inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wider border"
+                        style={{
+                          color: activeStage.accentColor,
+                          borderColor: `${activeStage.accentColor}55`,
+                          backgroundColor: `${activeStage.accentColor}12`,
+                        }}
+                      >
+                        {activeStage.metric}
+                      </span>
+                      <h3 className="text-xl sm:text-2xl font-bold text-white leading-snug">
+                        {activeStage.headline}
+                      </h3>
+                      <p className="text-base leading-relaxed text-white/65">
+                        {activeStage.callout}
+                      </p>
+                    </motion.div>
+                  </AnimatePresence>
+                </div>
+              </div>
+
+              {/* Right Column: Real Desktop Screenshot in Curved AMOLED Frame */}
+              <div className="lg:col-span-8">
+                <AppShowcaseSlot
+                  activeTab={activeStage.tab}
+                  accentColor={activeStage.accentColor}
+                  statusText={activeStage.metric}
+                  scrollZoom={scrollZoom}
+                  onSelectTab={(tab) => {
+                    const idx = STUDIO_STAGES.findIndex((s) => s.tab === tab)
+                    if (idx !== -1) selectStage(idx, true)
+                  }}
+                />
+              </div>
+            </div>
+
+            {/* Desktop Scroll Progress Strip */}
+            <div className="relative z-10 mt-6 pt-4 border-t border-white/[0.07] flex items-center justify-between gap-4">
+              <span className="text-sm font-medium text-white/50">
+                Stage {activeStage.step} of 04 — {activeStage.tab} Workspace
+              </span>
+              <div className="hidden lg:flex items-center gap-3">
+                <span className="text-xs uppercase tracking-widest text-white/40">
+                  Scroll to advance
+                </span>
+                <div className="w-36 h-1.5 rounded-full bg-white/10 overflow-hidden">
+                  <motion.div
+                    className="h-full bg-gradient-to-r from-[#00F0FF] via-[#A855F7] to-[#FF2A5F]"
+                    style={{ scaleX: scrollYProgress, transformOrigin: 'left' }}
                   />
                 </div>
-
-                <div className="lg:col-span-5 space-y-3.5">
-                  <p className="text-lg font-medium text-[#67E8F9]">{activeMode.specLine}</p>
-                  {activeMode.timelineSteps.map((step) => (
-                    <div
-                      key={step}
-                      className="rounded-2xl bg-black/45 border border-white/[0.08] px-5 py-4 text-lg font-medium text-white"
-                    >
-                      {step}
-                    </div>
-                  ))}
-                </div>
               </div>
-            </motion.div>
-          )}
-
-          {activeTab === 'Render' && (
-            <motion.div
-              key="render"
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.25 }}
-              className="grid grid-cols-1 md:grid-cols-3 gap-6"
-            >
-              <div className="rounded-3xl bg-black/45 border border-white/[0.08] p-8 min-h-[280px] flex flex-col justify-between">
-                <Cpu className="h-7 w-7 text-[#8B5CF6]" />
-                <div>
-                  <p className="text-3xl font-bold text-white mb-2">4.8× Speed</p>
-                  <p className="text-lg text-white/60">
-                    Native NVENC and Apple VideoToolbox hardware acceleration.
-                  </p>
-                </div>
-              </div>
-
-              <div className="rounded-3xl bg-black/45 border border-white/[0.08] p-8 min-h-[280px] flex flex-col justify-between">
-                <Sparkles className="h-7 w-7 text-[#06B6D4]" />
-                <div>
-                  <p className="text-3xl font-bold text-white mb-2">4K 10-Bit</p>
-                  <p className="text-lg text-white/60">
-                    Broadcast loudness normalization and clean color grading built in.
-                  </p>
-                </div>
-              </div>
-
-              <div className="rounded-3xl bg-black/45 border border-white/[0.08] p-8 min-h-[280px] flex flex-col justify-between">
-                <Film className="h-7 w-7 text-[#8B5CF6]" />
-                <div>
-                  <p className="text-3xl font-bold text-white mb-2">100% Local</p>
-                  <p className="text-lg text-white/60">
-                    Zero cloud render queues. Every frame stays on your machine.
-                  </p>
-                </div>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+            </div>
+          </div>
+        </div>
       </div>
-    </motion.div>
+    </section>
   )
-}
+})

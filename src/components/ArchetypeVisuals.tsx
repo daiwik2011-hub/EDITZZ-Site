@@ -9,74 +9,191 @@ interface ArchetypeVisualProps {
 export function ArchetypeVisual({ modeId, compact = false }: ArchetypeVisualProps) {
   const heightClass = compact ? 'h-28' : 'h-56 sm:h-64'
 
-  if (modeId === 'vlogs') {
+  if (modeId === 'automotive') {
     return (
       <div
-        className={`relative w-full ${heightClass} rounded-2xl bg-[#070910] border border-white/[0.08] overflow-hidden flex items-center justify-center p-4`}
+        className={`relative w-full ${heightClass} rounded-2xl bg-[#050508] border border-white/[0.08] overflow-hidden flex items-center justify-center p-4`}
       >
         <svg viewBox="0 0 360 140" className="w-full h-full" aria-hidden="true">
           <defs>
-            <linearGradient id="vlog-grad" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="#8B5CF6" />
-              <stop offset="100%" stopColor="#06B6D4" />
+            <linearGradient id="auto-grad" x1="0" y1="1" x2="1" y2="0">
+              <stop offset="0%" stopColor="#FF2A5F" />
+              <stop offset="100%" stopColor="#00F0FF" />
             </linearGradient>
           </defs>
-          {/* Viewfinder corner reticles */}
-          <path d="M24 38V20H48M312 20H336V38M24 102V120H48M312 120H336V102" stroke="rgba(255,255,255,0.22)" strokeWidth="2.5" fill="none" />
-          {/* Beat-locked B-roll cut blocks */}
-          <motion.rect
-            x="44"
-            y="42"
-            width="68"
-            height="22"
-            rx="6"
-            fill="rgba(139,92,246,0.35)"
-            stroke="#8B5CF6"
-            strokeWidth="1.5"
-            animate={{ opacity: [0.75, 1, 0.75] }}
-            transition={{ duration: 2.2, repeat: Infinity }}
+          {/* RPM / Speed ramp horizon grid */}
+          <line x1="24" y1="112" x2="336" y2="112" stroke="rgba(255,255,255,0.12)" strokeWidth="1.5" />
+          <path d="M40 94 L110 94 L152 34 L224 34 L258 84 L328 24" stroke="url(#auto-grad)" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+          {/* Telemetry hit markers */}
+          <motion.circle
+            cx="152"
+            cy="34"
+            r="7"
+            fill="rgba(255,42,95,0.28)"
+            stroke="#FF2A5F"
+            strokeWidth="2"
+            animate={{ scale: [1, 1.4, 1], opacity: [0.7, 1, 0.7] }}
+            transition={{ duration: 1.3, repeat: Infinity }}
           />
-          <motion.rect
-            x="120"
-            y="42"
-            width="92"
-            height="22"
-            rx="6"
-            fill="rgba(6,182,212,0.3)"
-            stroke="#06B6D4"
-            strokeWidth="1.5"
-            animate={{ opacity: [1, 0.7, 1] }}
-            transition={{ duration: 2.2, repeat: Infinity }}
+          <motion.circle
+            cx="328"
+            cy="24"
+            r="7"
+            fill="rgba(0,240,255,0.28)"
+            stroke="#00F0FF"
+            strokeWidth="2"
+            animate={{ scale: [1, 1.35, 1] }}
+            transition={{ duration: 1.3, delay: 0.35, repeat: Infinity }}
           />
-          <rect
-            x="220"
-            y="42"
-            width="96"
-            height="22"
-            rx="6"
-            fill="rgba(139,92,246,0.28)"
-            stroke="#8B5CF6"
-            strokeWidth="1.5"
+          <motion.line
+            x1="40"
+            y1="20"
+            x2="40"
+            y2="118"
+            stroke="#FF2A5F"
+            strokeWidth="2"
+            animate={{ x1: [40, 328, 40], x2: [40, 328, 40] }}
+            transition={{ duration: 3.6, repeat: Infinity, ease: 'easeInOut' }}
           />
-          {/* Auto Voice-Over Ducking envelope (-14 dB) */}
+        </svg>
+      </div>
+    )
+  }
+
+  if (modeId === 'travel-vlog') {
+    return (
+      <div
+        className={`relative w-full ${heightClass} rounded-2xl bg-[#050508] border border-white/[0.08] overflow-hidden flex items-center justify-center p-4`}
+      >
+        <svg viewBox="0 0 360 140" className="w-full h-full" aria-hidden="true">
+          <defs>
+            <linearGradient id="travel-vlog-grad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#00F0FF" />
+              <stop offset="100%" stopColor="#A855F7" />
+            </linearGradient>
+          </defs>
+          {/* Chained directional scenes */}
+          <rect x="34" y="26" width="66" height="86" rx="10" fill="rgba(0,240,255,0.14)" stroke="rgba(0,240,255,0.65)" strokeWidth="1.8" />
+          <rect x="147" y="26" width="66" height="86" rx="10" fill="rgba(168,85,247,0.16)" stroke="rgba(168,85,247,0.7)" strokeWidth="1.8" />
+          <rect x="260" y="26" width="66" height="86" rx="10" fill="rgba(0,240,255,0.12)" stroke="rgba(255,255,255,0.32)" strokeWidth="1.8" />
+          {/* Whip match-cut arrows */}
+          <motion.path
+            d="M108 69 H138 M130 61 L139 69 L130 77"
+            stroke="url(#travel-vlog-grad)"
+            strokeWidth="2.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            fill="none"
+            animate={{ x: [-4, 4, -4] }}
+            transition={{ duration: 1.7, repeat: Infinity, ease: 'easeInOut' }}
+          />
+          <motion.path
+            d="M221 69 H251 M243 61 L252 69 L243 77"
+            stroke="url(#travel-vlog-grad)"
+            strokeWidth="2.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            fill="none"
+            animate={{ x: [-4, 4, -4] }}
+            transition={{ duration: 1.7, delay: 0.3, repeat: Infinity, ease: 'easeInOut' }}
+          />
+          {/* Auto-duck audio envelope */}
           <path
-            d="M44 92 L106 92 L126 108 L212 108 L232 92 L316 92"
-            stroke="url(#vlog-grad)"
-            strokeWidth="3"
+            d="M46 96 L94 96 L114 106 L246 106 L266 96 L314 96"
+            stroke="#00F0FF"
+            strokeWidth="2.4"
             strokeLinecap="round"
             fill="none"
           />
-          {/* Playhead */}
-          <motion.line
-            x1="70"
-            y1="26"
-            x2="70"
-            y2="114"
-            stroke="#06B6D4"
-            strokeWidth="2"
-            animate={{ x1: [56, 296, 56], x2: [56, 296, 56] }}
-            transition={{ duration: 5.5, repeat: Infinity, ease: 'easeInOut' }}
+        </svg>
+      </div>
+    )
+  }
+
+  if (modeId === 'saas-launch') {
+    return (
+      <div
+        className={`relative w-full ${heightClass} rounded-2xl bg-[#050508] border border-white/[0.08] overflow-hidden flex items-center justify-center p-4`}
+      >
+        <svg viewBox="0 0 360 140" className="w-full h-full" aria-hidden="true">
+          <defs>
+            <linearGradient id="saas-grad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#A855F7" />
+              <stop offset="100%" stopColor="#00F0FF" />
+            </linearGradient>
+          </defs>
+          <motion.rect
+            x="108"
+            y="24"
+            width="144"
+            height="92"
+            rx="16"
+            fill="rgba(168,85,247,0.08)"
+            stroke="url(#saas-grad)"
+            strokeWidth="2.2"
+            animate={{ opacity: [0.75, 1, 0.75] }}
+            transition={{ duration: 2.5, repeat: Infinity }}
           />
+          <rect x="128" y="42" width="104" height="14" rx="5" fill="rgba(0,240,255,0.22)" />
+          <rect x="128" y="64" width="68" height="34" rx="8" fill="rgba(168,85,247,0.25)" stroke="#A855F7" strokeWidth="1.5" />
+          <rect x="204" y="64" width="28" height="34" rx="8" fill="rgba(0,240,255,0.22)" stroke="#00F0FF" strokeWidth="1.5" />
+          <motion.path
+            d="M236 48 L278 34 H322"
+            stroke="#00F0FF"
+            strokeWidth="2"
+            fill="none"
+            initial={{ pathLength: 0.2 }}
+            animate={{ pathLength: 1 }}
+            transition={{ duration: 1.8, repeat: Infinity, repeatType: 'reverse' }}
+          />
+          <circle cx="322" cy="34" r="4" fill="#00F0FF" />
+          <path d="M124 88 L82 104 H38" stroke="#A855F7" strokeWidth="2" fill="none" />
+          <circle cx="38" cy="104" r="4" fill="#A855F7" />
+        </svg>
+      </div>
+    )
+  }
+
+  if (modeId === 'fitness') {
+    return (
+      <div
+        className={`relative w-full ${heightClass} rounded-2xl bg-[#050508] border border-white/[0.08] overflow-hidden flex items-center justify-center p-4`}
+      >
+        <svg viewBox="0 0 360 140" className="w-full h-full" aria-hidden="true">
+          <defs>
+            <linearGradient id="fit-grad" x1="0" y1="1" x2="1" y2="0">
+              <stop offset="0%" stopColor="#FF2A5F" />
+              <stop offset="100%" stopColor="#A855F7" />
+            </linearGradient>
+          </defs>
+          {/* High-impact sub-bass transient spikes */}
+          {Array.from({ length: 18 }).map((_, idx) => {
+            const isImpact = idx === 4 || idx === 9 || idx === 14
+            const barH = isImpact ? 76 : 20 + ((idx * 17) % 30)
+            const x = 44 + idx * 15.5
+            const y = 70 - barH / 2
+            return (
+              <motion.rect
+                key={idx}
+                x={x}
+                y={y}
+                width="8"
+                height={barH}
+                rx="4"
+                fill={isImpact ? '#FF2A5F' : 'url(#fit-grad)'}
+                animate={{
+                  scaleY: isImpact ? [0.85, 1.15, 0.85] : [0.75, 1.05, 0.75],
+                }}
+                transition={{
+                  duration: 1.1,
+                  delay: idx * 0.05,
+                  repeat: Infinity,
+                  ease: 'easeInOut',
+                }}
+                style={{ transformOrigin: `${x + 4}px 70px` }}
+              />
+            )
+          })}
         </svg>
       </div>
     )
@@ -85,19 +202,17 @@ export function ArchetypeVisual({ modeId, compact = false }: ArchetypeVisualProp
   if (modeId === 'gaming') {
     return (
       <div
-        className={`relative w-full ${heightClass} rounded-2xl bg-[#070910] border border-white/[0.08] overflow-hidden flex items-center justify-center p-4`}
+        className={`relative w-full ${heightClass} rounded-2xl bg-[#050508] border border-white/[0.08] overflow-hidden flex items-center justify-center p-4`}
       >
         <svg viewBox="0 0 360 140" className="w-full h-full" aria-hidden="true">
           <defs>
             <linearGradient id="game-grad" x1="0" y1="1" x2="1" y2="0">
-              <stop offset="0%" stopColor="#8B5CF6" />
-              <stop offset="100%" stopColor="#06B6D4" />
+              <stop offset="0%" stopColor="#A855F7" />
+              <stop offset="100%" stopColor="#00F0FF" />
             </linearGradient>
           </defs>
-          {/* Baseline grid */}
           <line x1="28" y1="108" x2="332" y2="108" stroke="rgba(255,255,255,0.12)" strokeWidth="1.5" />
           <line x1="28" y1="70" x2="332" y2="70" stroke="rgba(255,255,255,0.08)" strokeDasharray="4 6" strokeWidth="1.5" />
-          {/* Velocity Speed-Ramp Spline */}
           <motion.path
             d="M28 102 C82 102, 102 28, 146 28 C184 28, 198 96, 240 96 C276 96, 290 36, 332 36"
             stroke="url(#game-grad)"
@@ -106,118 +221,28 @@ export function ArchetypeVisual({ modeId, compact = false }: ArchetypeVisualProp
             fill="none"
             initial={{ pathLength: 0.25 }}
             animate={{ pathLength: 1 }}
-            transition={{ duration: 2.4, repeat: Infinity, repeatType: 'reverse', ease: 'easeInOut' }}
+            transition={{ duration: 2.2, repeat: Infinity, repeatType: 'reverse', ease: 'easeInOut' }}
           />
-          {/* Snare-drop transient flash markers */}
           <motion.circle
             cx="146"
             cy="28"
             r="8"
-            fill="rgba(6,182,212,0.28)"
-            stroke="#06B6D4"
+            fill="rgba(0,240,255,0.28)"
+            stroke="#00F0FF"
             strokeWidth="2"
             animate={{ scale: [1, 1.35, 1], opacity: [0.8, 1, 0.8] }}
-            transition={{ duration: 1.4, repeat: Infinity }}
+            transition={{ duration: 1.3, repeat: Infinity }}
           />
           <motion.circle
             cx="240"
             cy="96"
             r="7"
-            fill="rgba(139,92,246,0.3)"
-            stroke="#8B5CF6"
+            fill="rgba(168,85,247,0.3)"
+            stroke="#A855F7"
             strokeWidth="2"
             animate={{ scale: [1, 1.25, 1] }}
-            transition={{ duration: 1.4, delay: 0.4, repeat: Infinity }}
+            transition={{ duration: 1.3, delay: 0.4, repeat: Infinity }}
           />
-        </svg>
-      </div>
-    )
-  }
-
-  if (modeId === 'travel') {
-    return (
-      <div
-        className={`relative w-full ${heightClass} rounded-2xl bg-[#070910] border border-white/[0.08] overflow-hidden flex items-center justify-center p-4`}
-      >
-        <svg viewBox="0 0 360 140" className="w-full h-full" aria-hidden="true">
-          <defs>
-            <linearGradient id="travel-grad" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#8B5CF6" />
-              <stop offset="100%" stopColor="#06B6D4" />
-            </linearGradient>
-          </defs>
-          {/* Three chained 9:16 scene frames */}
-          <rect x="44" y="24" width="54" height="92" rx="10" fill="rgba(139,92,246,0.18)" stroke="rgba(139,92,246,0.6)" strokeWidth="1.8" />
-          <rect x="153" y="24" width="54" height="92" rx="10" fill="rgba(6,182,212,0.16)" stroke="rgba(6,182,212,0.7)" strokeWidth="1.8" />
-          <rect x="262" y="24" width="54" height="92" rx="10" fill="rgba(139,92,246,0.18)" stroke="rgba(255,255,255,0.28)" strokeWidth="1.8" />
-          {/* Directional whip match-cut arrows */}
-          <motion.path
-            d="M106 70 H144 M136 62 L145 70 L136 78"
-            stroke="url(#travel-grad)"
-            strokeWidth="2.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            fill="none"
-            animate={{ x: [-4, 4, -4] }}
-            transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
-          />
-          <motion.path
-            d="M215 70 H253 M245 62 L254 70 L245 78"
-            stroke="url(#travel-grad)"
-            strokeWidth="2.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            fill="none"
-            animate={{ x: [-4, 4, -4] }}
-            transition={{ duration: 1.8, delay: 0.35, repeat: Infinity, ease: 'easeInOut' }}
-          />
-          {/* Title lockup bar in final frame */}
-          <rect x="272" y="88" width="34" height="6" rx="3" fill="#06B6D4" />
-        </svg>
-      </div>
-    )
-  }
-
-  if (modeId === 'commercial') {
-    return (
-      <div
-        className={`relative w-full ${heightClass} rounded-2xl bg-[#070910] border border-white/[0.08] overflow-hidden flex items-center justify-center p-4`}
-      >
-        <svg viewBox="0 0 360 140" className="w-full h-full" aria-hidden="true">
-          <defs>
-            <linearGradient id="comm-grad" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#8B5CF6" />
-              <stop offset="100%" stopColor="#06B6D4" />
-            </linearGradient>
-          </defs>
-          {/* Clean hero product frame */}
-          <motion.rect
-            x="116"
-            y="26"
-            width="128"
-            height="88"
-            rx="16"
-            fill="rgba(255,255,255,0.03)"
-            stroke="url(#comm-grad)"
-            strokeWidth="2.2"
-            animate={{ opacity: [0.75, 1, 0.75] }}
-            transition={{ duration: 2.6, repeat: Infinity }}
-          />
-          {/* Inner hero silhouette */}
-          <polygon points="180,44 212,70 180,96 148,70" fill="rgba(6,182,212,0.22)" stroke="#06B6D4" strokeWidth="1.8" />
-          {/* Minimal kinetic callout leader lines */}
-          <motion.path
-            d="M198 56 L262 38 H314"
-            stroke="#06B6D4"
-            strokeWidth="2"
-            fill="none"
-            initial={{ pathLength: 0.2 }}
-            animate={{ pathLength: 1 }}
-            transition={{ duration: 1.8, repeat: Infinity, repeatType: 'reverse' }}
-          />
-          <circle cx="314" cy="38" r="4" fill="#06B6D4" />
-          <path d="M162 84 L98 102 H46" stroke="#8B5CF6" strokeWidth="2" fill="none" />
-          <circle cx="46" cy="102" r="4" fill="#8B5CF6" />
         </svg>
       </div>
     )
@@ -226,27 +251,25 @@ export function ArchetypeVisual({ modeId, compact = false }: ArchetypeVisualProp
   // talking-head
   return (
     <div
-      className={`relative w-full ${heightClass} rounded-2xl bg-[#070910] border border-white/[0.08] overflow-hidden flex items-center justify-center p-4`}
+      className={`relative w-full ${heightClass} rounded-2xl bg-[#050508] border border-white/[0.08] overflow-hidden flex items-center justify-center p-4`}
     >
       <svg viewBox="0 0 360 140" className="w-full h-full" aria-hidden="true">
         <defs>
           <linearGradient id="talk-grad" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="#8B5CF6" />
-            <stop offset="100%" stopColor="#06B6D4" />
+            <stop offset="0%" stopColor="#A855F7" />
+            <stop offset="100%" stopColor="#00F0FF" />
           </linearGradient>
         </defs>
-        {/* Contextual B-roll cutaway layer */}
         <rect
           x="132"
-          y="24"
+          y="22"
           width="104"
           height="26"
           rx="7"
-          fill="rgba(6,182,212,0.26)"
-          stroke="#06B6D4"
+          fill="rgba(168,85,247,0.26)"
+          stroke="#A855F7"
           strokeWidth="1.6"
         />
-        {/* Vocal cadence bars with silence-trimmed gaps */}
         {Array.from({ length: 22 }).map((_, idx) => {
           const isTrimmedGap = idx === 7 || idx === 8 || idx === 15
           const barHeight = isTrimmedGap ? 6 : 22 + ((idx * 13) % 34)

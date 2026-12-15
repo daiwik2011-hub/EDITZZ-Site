@@ -98,7 +98,7 @@ export function App() {
     <MotionConfig reducedMotion="user">
       <BrowserRouter>
         <ScrollToTop />
-        <div className="relative min-h-screen bg-[#050609] text-white overflow-x-clip flex flex-col">
+        <div className="relative min-h-screen bg-[#050508] text-white overflow-x-clip flex flex-col">
           <ScrollProgressBar />
           <ParticleField />
 

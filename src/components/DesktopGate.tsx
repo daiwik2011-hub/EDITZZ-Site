@@ -30,7 +30,7 @@ export function DesktopGate({ onBypass }: DesktopGateProps) {
   }
 
   return (
-    <div className="relative min-h-screen w-full flex flex-col items-center justify-center px-6 py-12 bg-[#050609] text-white overflow-hidden">
+    <div className="relative min-h-screen w-full flex flex-col items-center justify-center px-6 py-12 bg-[#050508] text-white overflow-hidden">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute -top-36 left-1/2 -translate-x-1/2 h-[380px] w-[380px] rounded-full bg-[#8B5CF6]/15 blur-[120px]"
