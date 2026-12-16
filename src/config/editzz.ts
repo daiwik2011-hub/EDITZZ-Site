@@ -1,5 +1,5 @@
 export const WINDOWS_DOWNLOAD_URL =
-  'https://github.com/daiwik2011-hub/EDITZZ/releases/latest/download/EDITZZ-Setup-Windows.zip'
+  'https://github.com/daiwik2011-hub/EDITZZ-Releases/releases/latest/download/EDITZZ-Setup.exe'
 
 export const MACOS_DOWNLOAD_URL =
   'https://github.com/daiwik2011-hub/EDITZZ/releases/latest/download/EDITZZ-Setup-macOS.zip'

@@ -6,6 +6,7 @@ import {
   IS_RELEASE_LIVE,
   MACOS_DOWNLOAD_URL,
   SUPPORT_EMAIL,
+  WINDOWS_DOWNLOAD_URL,
 } from '../config/editzz'
 import type { DesktopOS } from '../pages/HomePage'
 import { MagneticButton } from './MagneticButton'
@@ -17,8 +18,6 @@ interface DownloadShortcutModalProps {
   onClose: () => void
 }
 
-const WINDOWS_INSTALLER_URL =
-  'https://github.com/daiwik2011-hub/EDITZZ/releases/latest/download/EDITZZ-Setup.exe'
 const WINDOWS_INSTALLER_FILENAME = 'EDITZZ-Setup.exe'
 
 const WINDOWS_QUICK_START_STEPS = [
@@ -101,7 +100,7 @@ export function DownloadShortcutModal({
   const handleDownload = async () => {
     if (selectedOS === 'windows') {
       const link = document.createElement('a')
-      link.href = WINDOWS_INSTALLER_URL
+      link.href = WINDOWS_DOWNLOAD_URL
       link.download = WINDOWS_INSTALLER_FILENAME
       link.rel = 'noopener noreferrer'
       document.body.appendChild(link)
