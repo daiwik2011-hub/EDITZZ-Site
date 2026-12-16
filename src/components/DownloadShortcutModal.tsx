@@ -19,75 +19,70 @@ interface DownloadShortcutModalProps {
 }
 
 const QUICK_START_STEPS = [
-  '1. Extract the downloaded ZIP package and run the launcher.',
+  '1. Extract the downloaded ZIP package and double-click Install_EDITZZ.bat (or Install-EDITZZ.command on Mac).',
   '2. Paste your Gemini API key inside Settings once.',
   '3. Drop clips + a music track and export locally.',
 ]
 
-function buildWindowsLauncherBat(): string {
-  return `@echo off
-setlocal
-title EDITZZ v2.0 Studio Setup
-echo Launching EDITZZ v2.0 installer...
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0Install-EDITZZ.ps1"
-if %ERRORLEVEL% NEQ 0 (
-  echo.
-  echo Setup encountered an issue. Press any key to close.
-  pause >nul
-)
-endlocal
-`
-}
-
-function buildQuickLaunchPs1(
+function buildWindowsInstallerBat(
   downloadUrl: string,
   createShortcut: boolean,
   pinStartMenu: boolean,
 ): string {
-  return `# EDITZZ v2.0 Desktop Setup Bootstrap
-$ErrorActionPreference = 'Stop'
-$ReleaseUrl = '${downloadUrl}'
-$CreateDesktopShortcut = $${createShortcut ? 'true' : 'false'}
-$PinStartMenu = $${pinStartMenu ? 'true' : 'false'}
+  const tryBody = [
+    "Write-Host 'Preparing EDITZZ v2.0 Studio directory...' -ForegroundColor Cyan",
+    'New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null',
+    "Write-Host ('Downloading EDITZZ Studio from ' + $ReleaseUrl + '...') -ForegroundColor Cyan",
+    'Invoke-WebRequest -Uri $ReleaseUrl -OutFile $ZipPath -UseBasicParsing',
+    "Write-Host ('Extracting archive to ' + $InstallDir + '...') -ForegroundColor Cyan",
+    'Expand-Archive -Path $ZipPath -DestinationPath $InstallDir -Force',
+    'Remove-Item -Path $ZipPath -Force -ErrorAction SilentlyContinue',
+    "$ExePath = Join-Path $InstallDir 'EDITZZ.exe'",
+    "$BatPath = Join-Path $InstallDir 'Launch_EDITZZ.bat'",
+    '$Target = $null',
+    "if (Test-Path $ExePath) { $Target = $ExePath } elseif (Test-Path $BatPath) { $Target = $BatPath } else { $Found = Get-ChildItem -Path $InstallDir -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq 'EDITZZ.exe' } | Select-Object -First 1; if (-not $Found) { $Found = Get-ChildItem -Path $InstallDir -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq 'Launch_EDITZZ.bat' } | Select-Object -First 1 }; if ($Found) { $Target = $Found.FullName } }",
+    "if (-not $Target) { throw ('Extracted archive does not contain EDITZZ.exe or Launch_EDITZZ.bat in ' + $InstallDir) }",
+    '$WorkingDir = Split-Path -Parent $Target',
+    '$Wsh = New-Object -ComObject WScript.Shell',
+    "if ($CreateDesktopShortcut) { $DesktopLink = Join-Path ([Environment]::GetFolderPath('Desktop')) 'EDITZZ.lnk'; $Shortcut = $Wsh.CreateShortcut($DesktopLink); $Shortcut.TargetPath = $Target; $Shortcut.WorkingDirectory = $WorkingDir; if ($Target -like '*.exe') { $Shortcut.IconLocation = ($Target + ',0') }; $Shortcut.Save(); Write-Host 'Desktop shortcut created.' -ForegroundColor Green }",
+    "if ($PinStartMenu) { $ProgramsDir = Join-Path ([Environment]::GetFolderPath('Programs')) 'EDITZZ'; New-Item -ItemType Directory -Force -Path $ProgramsDir | Out-Null; $StartLink = Join-Path $ProgramsDir 'EDITZZ.lnk'; $Shortcut = $Wsh.CreateShortcut($StartLink); $Shortcut.TargetPath = $Target; $Shortcut.WorkingDirectory = $WorkingDir; if ($Target -like '*.exe') { $Shortcut.IconLocation = ($Target + ',0') }; $Shortcut.Save(); Write-Host 'Start Menu shortcut created.' -ForegroundColor Green }",
+    "Write-Host 'Launching EDITZZ Studio...' -ForegroundColor Green",
+    'Start-Process -FilePath $Target -WorkingDirectory $WorkingDir',
+  ].join('; ')
 
-$InstallDir = Join-Path $env:LOCALAPPDATA 'EDITZZ'
-$ZipPath = Join-Path $env:TEMP 'EDITZZ-Setup-Windows.zip'
+  const catchBody = [
+    "Write-Host ''",
+    "Write-Host ('ERROR: ' + $_.Exception.Message) -ForegroundColor Red",
+    'exit 1',
+  ].join('; ')
 
-Write-Host 'Preparing EDITZZ v2.0 Studio directory...' -ForegroundColor Cyan
-New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
+  const psCommand = [
+    "$ErrorActionPreference = 'Stop'",
+    "$ProgressPreference = 'SilentlyContinue'",
+    '[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12',
+    `$ReleaseUrl = '${downloadUrl}'`,
+    `$CreateDesktopShortcut = $${createShortcut ? 'true' : 'false'}`,
+    `$PinStartMenu = $${pinStartMenu ? 'true' : 'false'}`,
+    "$InstallDir = Join-Path $env:LOCALAPPDATA 'EDITZZ'",
+    "$ZipPath = Join-Path $env:TEMP 'EDITZZ-Setup-Windows.zip'",
+    `try { ${tryBody} } catch { ${catchBody} }`,
+  ].join('; ')
 
-try {
-  Write-Host "Fetching release package from $ReleaseUrl..." -ForegroundColor Cyan
-  Invoke-WebRequest -Uri $ReleaseUrl -OutFile $ZipPath -UseBasicParsing
-  Expand-Archive -Path $ZipPath -DestinationPath $InstallDir -Force
-} catch {
-  Write-Host 'Release package not yet published at remote URL; local directory & shortcut preferences initialized.' -ForegroundColor Yellow
-}
-
-$ExePath = Join-Path $InstallDir 'EDITZZ.exe'
-$Target = if (Test-Path $ExePath) { $ExePath } else { $InstallDir }
-$Wsh = New-Object -ComObject WScript.Shell
-
-if ($CreateDesktopShortcut) {
-  $DesktopLink = Join-Path ([Environment]::GetFolderPath('Desktop')) 'EDITZZ.lnk'
-  $Shortcut = $Wsh.CreateShortcut($DesktopLink)
-  $Shortcut.TargetPath = $Target
-  $Shortcut.Save()
-  Write-Host 'Desktop shortcut configured.' -ForegroundColor Green
-}
-
-if ($PinStartMenu) {
-  $ProgramsDir = Join-Path ([Environment]::GetFolderPath('Programs')) 'EDITZZ'
-  New-Item -ItemType Directory -Force -Path $ProgramsDir | Out-Null
-  $StartLink = Join-Path $ProgramsDir 'EDITZZ.lnk'
-  $Shortcut = $Wsh.CreateShortcut($StartLink)
-  $Shortcut.TargetPath = $Target
-  $Shortcut.Save()
-  Write-Host 'Start Menu entry configured.' -ForegroundColor Green
-}
-
-Write-Host 'EDITZZ setup complete.' -ForegroundColor Cyan
-`
+  return [
+    '@echo off',
+    'setlocal',
+    'title EDITZZ v2.0 Studio Installer',
+    'echo Starting EDITZZ v2.0 Studio installer...',
+    `powershell -NoProfile -ExecutionPolicy Bypass -Command "${psCommand}"`,
+    'if %ERRORLEVEL% NEQ 0 (',
+    '  echo.',
+    '  echo EDITZZ installation failed. See the error message above.',
+    '  pause',
+    '  exit /b %ERRORLEVEL%',
+    ')',
+    'endlocal',
+    '',
+  ].join('\r\n')
 }
 
 function buildMacCommandLauncher(
@@ -119,7 +114,7 @@ QUICK-START GUIDE
 2. ${
     os === 'macos'
       ? 'Double-click Install-EDITZZ.command (or run chmod +x Install-EDITZZ.command && ./Install-EDITZZ.command) to initialize your studio.'
-      : 'Double-click Launch_EDITZZ.bat to run setup and create your selected shortcuts.'
+      : 'Double-click Install_EDITZZ.bat to download, install, create your selected shortcuts, and launch EDITZZ Studio.'
   }
 3. Open EDITZZ Settings once and paste your own Gemini API key (zero platform credit fees).
 4. Drop your raw clips + music track, choose a Creator Mode, and render locally at full GPU speed.
@@ -157,14 +152,11 @@ export function DownloadShortcutModal({
   const archiveFilename =
     selectedOS === 'macos' ? 'EDITZZ-Setup-macOS.zip' : 'EDITZZ-Setup-Windows.zip'
   const baseUrl = selectedOS === 'macos' ? MACOS_DOWNLOAD_URL : WINDOWS_DOWNLOAD_URL
-  const finalReleaseUrl = `${baseUrl}?shortcut=${desktopShortcut ? 1 : 0}&startmenu=${
-    pinStartMenu ? 1 : 0
-  }`
 
   const handleDownload = async () => {
     if (IS_RELEASE_LIVE) {
       setDownloadTriggered(true)
-      window.location.assign(finalReleaseUrl)
+      window.location.assign(baseUrl)
       return
     }
 
@@ -172,21 +164,15 @@ export function DownloadShortcutModal({
     try {
       const zip = new JSZip()
 
-      if (selectedOS === 'windows') {
-        zip.file('Launch_EDITZZ.bat', buildWindowsLauncherBat())
-        zip.file(
-          'Install-EDITZZ.ps1',
-          buildQuickLaunchPs1(finalReleaseUrl, desktopShortcut, pinStartMenu),
-        )
-      } else {
-        zip.file('Launch_EDITZZ.bat', buildWindowsLauncherBat())
-        zip.file(
-          'Install-EDITZZ.ps1',
-          buildQuickLaunchPs1(WINDOWS_DOWNLOAD_URL, desktopShortcut, pinStartMenu),
-        )
+      zip.file(
+        'Install_EDITZZ.bat',
+        buildWindowsInstallerBat(WINDOWS_DOWNLOAD_URL, desktopShortcut, pinStartMenu),
+      )
+
+      if (selectedOS === 'macos') {
         zip.file(
           'Install-EDITZZ.command',
-          buildMacCommandLauncher(finalReleaseUrl, desktopShortcut, pinStartMenu),
+          buildMacCommandLauncher(MACOS_DOWNLOAD_URL, desktopShortcut, pinStartMenu),
           { unixPermissions: '755' },
         )
       }
