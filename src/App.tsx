@@ -8,7 +8,11 @@ import { Navbar } from './components/Navbar'
 import { ParticleField } from './components/ParticleField'
 import { ScrollProgressBar } from './components/ScrollProgressBar'
 import { UpiCheckoutModal } from './components/UpiCheckoutModal'
-import { UNLOCK_STORAGE_KEY } from './config/editzz'
+import {
+  LICENSE_KEY_STORAGE_KEY,
+  UNLOCK_STORAGE_KEY,
+  type VerifiedLicenseInfo,
+} from './config/editzz'
 import { type DesktopOS, HomePage } from './pages/HomePage'
 import { PricingPage } from './pages/PricingPage'
 import { StudioPage } from './pages/StudioPage'
@@ -35,7 +39,10 @@ function isMobileOrTabletDevice(): boolean {
 
 function readUnlockedState(): boolean {
   try {
-    return window.localStorage.getItem(UNLOCK_STORAGE_KEY) === 'true'
+    return (
+      window.localStorage.getItem(UNLOCK_STORAGE_KEY) === 'true' &&
+      Boolean(window.localStorage.getItem(LICENSE_KEY_STORAGE_KEY))
+    )
   } catch {
     return false
   }
@@ -56,6 +63,7 @@ export function App() {
   const [isRestrictedDevice, setIsRestrictedDevice] = useState<boolean>(isMobileOrTabletDevice)
   const [gateBypassed, setGateBypassed] = useState(false)
   const [isUnlocked, setIsUnlocked] = useState<boolean>(readUnlockedState)
+  const [verifiedLicense, setVerifiedLicense] = useState<VerifiedLicenseInfo | null>(null)
   const [checkoutOpen, setCheckoutOpen] = useState(false)
   const [downloadModalOpen, setDownloadModalOpen] = useState(false)
 
@@ -75,15 +83,22 @@ export function App() {
     }
   }
 
-  const handleUnlockSuccess = () => {
+  const handleUnlockSuccess = (verified: VerifiedLicenseInfo) => {
     try {
       window.localStorage.setItem(UNLOCK_STORAGE_KEY, 'true')
+      window.localStorage.setItem(LICENSE_KEY_STORAGE_KEY, verified.licenseKey)
     } catch {
       // Ignore storage quota errors in restricted browsing modes
     }
+    setVerifiedLicense(verified)
     setIsUnlocked(true)
     setCheckoutOpen(false)
     setDownloadModalOpen(true)
+  }
+
+  const handleVerifiedLicenseChange = (verified: VerifiedLicenseInfo | null) => {
+    setVerifiedLicense(verified)
+    setIsUnlocked(Boolean(verified))
   }
 
   if (isRestrictedDevice && !gateBypassed) {
@@ -145,6 +160,8 @@ export function App() {
             selectedOS={selectedOS}
             onSelectOS={setSelectedOS}
             onClose={() => setDownloadModalOpen(false)}
+            verifiedLicense={verifiedLicense}
+            onVerifiedLicenseChange={handleVerifiedLicenseChange}
           />
         </div>
       </BrowserRouter>
