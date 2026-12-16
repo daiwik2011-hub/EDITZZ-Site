@@ -6,7 +6,6 @@ import {
   IS_RELEASE_LIVE,
   MACOS_DOWNLOAD_URL,
   SUPPORT_EMAIL,
-  WINDOWS_DOWNLOAD_URL,
 } from '../config/editzz'
 import type { DesktopOS } from '../pages/HomePage'
 import { MagneticButton } from './MagneticButton'
@@ -18,135 +17,21 @@ interface DownloadShortcutModalProps {
   onClose: () => void
 }
 
-const QUICK_START_STEPS = [
-  '1. Extract the downloaded ZIP package and double-click Install_EDITZZ.bat (or Install-EDITZZ.command on Mac).',
+const WINDOWS_INSTALLER_URL =
+  'https://github.com/daiwik2011-hub/EDITZZ/releases/latest/download/EDITZZ-Setup.exe'
+const WINDOWS_INSTALLER_FILENAME = 'EDITZZ-Setup.exe'
+
+const WINDOWS_QUICK_START_STEPS = [
+  '1. Double-click EDITZZ-Setup.exe to install and launch EDITZZ Studio automatically.',
   '2. Paste your Gemini API key inside Settings once.',
   '3. Drop clips + a music track and export locally.',
 ]
 
-function encodePowerShellUtf16LeBase64(script: string): string {
-  const bytes = new Uint8Array(script.length * 2)
-  for (let i = 0; i < script.length; i += 1) {
-    const codeUnit = script.charCodeAt(i)
-    bytes[i * 2] = codeUnit & 0xff
-    bytes[i * 2 + 1] = (codeUnit >> 8) & 0xff
-  }
-
-  let binary = ''
-  for (let i = 0; i < bytes.length; i += 1) {
-    binary += String.fromCharCode(bytes[i])
-  }
-  return btoa(binary)
-}
-
-function buildWindowsInstallerBat(
-  downloadUrl: string,
-  createShortcut: boolean,
-  pinStartMenu: boolean,
-): string {
-  const psScript = `$ErrorActionPreference = 'Stop'
-$ProgressPreference = 'SilentlyContinue'
-[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-
-$ReleaseUrl = '${downloadUrl}'
-$CreateDesktopShortcut = $${createShortcut ? 'true' : 'false'}
-$PinStartMenu = $${pinStartMenu ? 'true' : 'false'}
-$InstallDir = Join-Path $env:LOCALAPPDATA 'EDITZZ'
-$ZipPath = Join-Path $env:TEMP 'EDITZZ-Setup-Windows.zip'
-
-try {
-  Write-Host 'Preparing EDITZZ v2.0 Studio directory...' -ForegroundColor Cyan
-  New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
-
-  Write-Host "Downloading EDITZZ Studio from $ReleaseUrl..." -ForegroundColor Cyan
-  Invoke-WebRequest -Uri $ReleaseUrl -OutFile $ZipPath -UseBasicParsing
-
-  Write-Host "Extracting archive to $InstallDir..." -ForegroundColor Cyan
-  Expand-Archive -Path $ZipPath -DestinationPath $InstallDir -Force
-  Remove-Item -Path $ZipPath -Force -ErrorAction SilentlyContinue
-
-  $ExePath = Join-Path $InstallDir 'EDITZZ.exe'
-  $BatPath = Join-Path $InstallDir 'Launch_EDITZZ.bat'
-  $Target = $null
-
-  if (Test-Path $ExePath) {
-    $Target = $ExePath
-  } elseif (Test-Path $BatPath) {
-    $Target = $BatPath
-  } else {
-    $Found = Get-ChildItem -Path $InstallDir -Recurse -File -ErrorAction SilentlyContinue |
-      Where-Object { $_.Name -eq 'EDITZZ.exe' } |
-      Select-Object -First 1
-    if (-not $Found) {
-      $Found = Get-ChildItem -Path $InstallDir -Recurse -File -ErrorAction SilentlyContinue |
-        Where-Object { $_.Name -eq 'Launch_EDITZZ.bat' } |
-        Select-Object -First 1
-    }
-    if ($Found) {
-      $Target = $Found.FullName
-    }
-  }
-
-  if (-not $Target) {
-    throw "Extracted archive does not contain EDITZZ.exe or Launch_EDITZZ.bat in $InstallDir"
-  }
-
-  $WorkingDir = Split-Path -Parent $Target
-  $Wsh = New-Object -ComObject WScript.Shell
-
-  function New-EditzzShortcut([string]$ShortcutPath) {
-    $Shortcut = $Wsh.CreateShortcut($ShortcutPath)
-    $Shortcut.TargetPath = $Target
-    $Shortcut.WorkingDirectory = $WorkingDir
-    if ($Target -like '*.exe') {
-      $Shortcut.IconLocation = "$Target,0"
-    }
-    $Shortcut.Save()
-  }
-
-  if ($CreateDesktopShortcut) {
-    $DesktopLink = Join-Path ([Environment]::GetFolderPath('Desktop')) 'EDITZZ.lnk'
-    New-EditzzShortcut $DesktopLink
-    Write-Host 'Desktop shortcut created.' -ForegroundColor Green
-  }
-
-  if ($PinStartMenu) {
-    $ProgramsDir = Join-Path ([Environment]::GetFolderPath('Programs')) 'EDITZZ'
-    New-Item -ItemType Directory -Force -Path $ProgramsDir | Out-Null
-    $StartLink = Join-Path $ProgramsDir 'EDITZZ.lnk'
-    New-EditzzShortcut $StartLink
-    Write-Host 'Start Menu shortcut created.' -ForegroundColor Green
-  }
-
-  Write-Host 'Launching EDITZZ Studio...' -ForegroundColor Green
-  $Psi = New-Object System.Diagnostics.ProcessStartInfo
-  $Psi.FileName = $Target
-  $Psi.WorkingDirectory = $WorkingDir
-  $Psi.UseShellExecute = $true
-  [System.Diagnostics.Process]::Start($Psi) | Out-Null
-  exit 0
-} catch {
-  Write-Host ''
-  Write-Host $_.Exception.Message -ForegroundColor Red
-  exit 1
-}`
-
-  const encodedCommand = encodePowerShellUtf16LeBase64(psScript)
-
-  return [
-    '@echo off',
-    'title EDITZZ v2.0 Studio Installer',
-    'echo Starting EDITZZ v2.0 Studio installer...',
-    `powershell.exe -NoProfile -ExecutionPolicy Bypass -EncodedCommand ${encodedCommand}`,
-    'if errorlevel 1 (',
-    '  echo.',
-    '  echo EDITZZ installation failed. See the error message above.',
-    '  pause',
-    '  exit /b 1',
-    ')',
-    '',
-  ].join('\r\n')
-}
+const MACOS_QUICK_START_STEPS = [
+  '1. Extract the downloaded ZIP package and double-click Install-EDITZZ.command.',
+  '2. Paste your Gemini API key inside Settings once.',
+  '3. Drop clips + a music track and export locally.',
+]
 
 function buildMacCommandLauncher(
   downloadUrl: string,
@@ -164,21 +49,17 @@ echo "EDITZZ macOS setup folder initialized at $HOME/Applications/EDITZZ"
 `
 }
 
-function buildReadmeTxt(os: DesktopOS, shortcut: boolean, startMenu: boolean): string {
+function buildMacReadmeTxt(shortcut: boolean, startMenu: boolean): string {
   return `EDITZZ v2.0 — Autonomous AI Video Editing Studio
 ====================================================
-Platform: ${os === 'macos' ? 'macOS 13+ (Apple Silicon / Intel)' : 'Windows 10/11 (64-bit)'}
+Platform: macOS 13+ (Apple Silicon / Intel)
 Desktop Shortcut: ${shortcut ? 'Enabled' : 'Disabled'}
 Start Menu / Applications Pin: ${startMenu ? 'Enabled' : 'Disabled'}
 
 QUICK-START GUIDE
 -----------------
 1. Extract this ZIP archive into a clean folder.
-2. ${
-    os === 'macos'
-      ? 'Double-click Install-EDITZZ.command (or run chmod +x Install-EDITZZ.command && ./Install-EDITZZ.command) to initialize your studio.'
-      : 'Double-click Install_EDITZZ.bat to download, install, create your selected shortcuts, and launch EDITZZ Studio.'
-  }
+2. Double-click Install-EDITZZ.command (or run chmod +x Install-EDITZZ.command && ./Install-EDITZZ.command) to initialize your studio.
 3. Open EDITZZ Settings once and paste your own Gemini API key (zero platform credit fees).
 4. Drop your raw clips + music track, choose a Creator Mode, and render locally at full GPU speed.
 
@@ -212,14 +93,27 @@ export function DownloadShortcutModal({
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [isOpen, handleClose])
 
-  const archiveFilename =
-    selectedOS === 'macos' ? 'EDITZZ-Setup-macOS.zip' : 'EDITZZ-Setup-Windows.zip'
-  const baseUrl = selectedOS === 'macos' ? MACOS_DOWNLOAD_URL : WINDOWS_DOWNLOAD_URL
+  const downloadFilename =
+    selectedOS === 'macos' ? 'EDITZZ-Setup-macOS.zip' : WINDOWS_INSTALLER_FILENAME
+  const quickStartSteps =
+    selectedOS === 'macos' ? MACOS_QUICK_START_STEPS : WINDOWS_QUICK_START_STEPS
 
   const handleDownload = async () => {
+    if (selectedOS === 'windows') {
+      const link = document.createElement('a')
+      link.href = WINDOWS_INSTALLER_URL
+      link.download = WINDOWS_INSTALLER_FILENAME
+      link.rel = 'noopener noreferrer'
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+      setDownloadTriggered(true)
+      return
+    }
+
     if (IS_RELEASE_LIVE) {
       setDownloadTriggered(true)
-      window.location.assign(baseUrl)
+      window.location.assign(MACOS_DOWNLOAD_URL)
       return
     }
 
@@ -228,25 +122,18 @@ export function DownloadShortcutModal({
       const zip = new JSZip()
 
       zip.file(
-        'Install_EDITZZ.bat',
-        buildWindowsInstallerBat(WINDOWS_DOWNLOAD_URL, desktopShortcut, pinStartMenu),
+        'Install-EDITZZ.command',
+        buildMacCommandLauncher(MACOS_DOWNLOAD_URL, desktopShortcut, pinStartMenu),
+        { unixPermissions: '755' },
       )
 
-      if (selectedOS === 'macos') {
-        zip.file(
-          'Install-EDITZZ.command',
-          buildMacCommandLauncher(MACOS_DOWNLOAD_URL, desktopShortcut, pinStartMenu),
-          { unixPermissions: '755' },
-        )
-      }
-
-      zip.file('README.txt', buildReadmeTxt(selectedOS, desktopShortcut, pinStartMenu))
+      zip.file('README.txt', buildMacReadmeTxt(desktopShortcut, pinStartMenu))
 
       const blob = await zip.generateAsync({ type: 'blob' })
       const objectUrl = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = objectUrl
-      link.download = archiveFilename
+      link.download = downloadFilename
       document.body.appendChild(link)
       link.click()
       document.body.removeChild(link)
@@ -295,7 +182,7 @@ export function DownloadShortcutModal({
               </h2>
             </div>
 
-            {!IS_RELEASE_LIVE && (
+            {!IS_RELEASE_LIVE && selectedOS === 'macos' && (
               <div className="mb-6 rounded-2xl border border-cyan-400/50 bg-white/[0.04] shadow-[0_0_30px_rgba(6,182,212,0.16)] px-5 py-4">
                 <p className="text-lg font-semibold text-white">
                   v2.0 Desktop Installer Ready for Release Linking
@@ -329,47 +216,49 @@ export function DownloadShortcutModal({
               })}
             </div>
 
-            <div className="space-y-3 mb-7">
-              <button
-                type="button"
-                role="checkbox"
-                aria-checked={desktopShortcut}
-                onClick={() => setDesktopShortcut((prev) => !prev)}
-                className="w-full rounded-2xl bg-black/45 border border-white/[0.08] hover:border-white/15 px-5 py-4 flex items-center justify-between gap-4 text-left transition-colors cursor-pointer"
-              >
-                <span className="text-lg font-medium text-white">Create a Desktop shortcut</span>
-                <span
-                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border transition-colors ${
-                    desktopShortcut
-                      ? 'bg-gradient-to-r from-[#8B5CF6] to-[#06B6D4] border-transparent text-white'
-                      : 'bg-white/[0.04] border-white/20 text-transparent'
-                  }`}
+            {selectedOS === 'macos' && (
+              <div className="space-y-3 mb-7">
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={desktopShortcut}
+                  onClick={() => setDesktopShortcut((prev) => !prev)}
+                  className="w-full rounded-2xl bg-black/45 border border-white/[0.08] hover:border-white/15 px-5 py-4 flex items-center justify-between gap-4 text-left transition-colors cursor-pointer"
                 >
-                  <Check className="h-4 w-4" />
-                </span>
-              </button>
+                  <span className="text-lg font-medium text-white">Create a Desktop shortcut</span>
+                  <span
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border transition-colors ${
+                      desktopShortcut
+                        ? 'bg-gradient-to-r from-[#8B5CF6] to-[#06B6D4] border-transparent text-white'
+                        : 'bg-white/[0.04] border-white/20 text-transparent'
+                    }`}
+                  >
+                    <Check className="h-4 w-4" />
+                  </span>
+                </button>
 
-              <button
-                type="button"
-                role="checkbox"
-                aria-checked={pinStartMenu}
-                onClick={() => setPinStartMenu((prev) => !prev)}
-                className="w-full rounded-2xl bg-black/45 border border-white/[0.08] hover:border-white/15 px-5 py-4 flex items-center justify-between gap-4 text-left transition-colors cursor-pointer"
-              >
-                <span className="text-lg font-medium text-white">
-                  Pin EDITZZ to Start Menu / Applications
-                </span>
-                <span
-                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border transition-colors ${
-                    pinStartMenu
-                      ? 'bg-gradient-to-r from-[#8B5CF6] to-[#06B6D4] border-transparent text-white'
-                      : 'bg-white/[0.04] border-white/20 text-transparent'
-                  }`}
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={pinStartMenu}
+                  onClick={() => setPinStartMenu((prev) => !prev)}
+                  className="w-full rounded-2xl bg-black/45 border border-white/[0.08] hover:border-white/15 px-5 py-4 flex items-center justify-between gap-4 text-left transition-colors cursor-pointer"
                 >
-                  <Check className="h-4 w-4" />
-                </span>
-              </button>
-            </div>
+                  <span className="text-lg font-medium text-white">
+                    Pin EDITZZ to Start Menu / Applications
+                  </span>
+                  <span
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border transition-colors ${
+                      pinStartMenu
+                        ? 'bg-gradient-to-r from-[#8B5CF6] to-[#06B6D4] border-transparent text-white'
+                        : 'bg-white/[0.04] border-white/20 text-transparent'
+                    }`}
+                  >
+                    <Check className="h-4 w-4" />
+                  </span>
+                </button>
+              </div>
+            )}
 
             <MagneticButton
               onClick={handleDownload}
@@ -380,16 +269,16 @@ export function DownloadShortcutModal({
               <Download className="h-5 w-5" />
               <span>
                 {isPackaging
-                  ? `Preparing ${archiveFilename}...`
+                  ? `Preparing ${downloadFilename}...`
                   : downloadTriggered
-                    ? `Downloaded ${archiveFilename}`
-                    : `Download ${archiveFilename}`}
+                    ? `Downloaded ${downloadFilename}`
+                    : `Download ${downloadFilename}`}
               </span>
             </MagneticButton>
 
             <div className="mt-7 pt-6 border-t border-white/[0.08] space-y-2.5">
               <p className="text-lg font-semibold text-white mb-2">Quick Start</p>
-              {QUICK_START_STEPS.map((line) => (
+              {quickStartSteps.map((line) => (
                 <p key={line} className="text-lg text-white/65">
                   {line}
                 </p>
