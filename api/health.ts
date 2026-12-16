@@ -1,6 +1,7 @@
 import {
   type ApiRequest,
   type ApiResponse,
+  readSupabaseError,
   rejectMethod,
   sendJson,
   supabaseRestRequest,
@@ -18,7 +19,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     })
 
     if (!response.ok) {
-      sendJson(res, 503, { ok: false, error: 'Supabase health check failed.' })
+      const detail = await readSupabaseError(response)
+      sendJson(res, 503, {
+        ok: false,
+        status: detail.status,
+        error: `Supabase health check failed (${detail.status}): ${detail.message}`,
+        details: detail.message,
+      })
       return
     }
 
@@ -27,7 +34,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       database: 'reachable',
       timestamp: new Date().toISOString(),
     })
-  } catch {
-    sendJson(res, 503, { ok: false, error: 'Supabase health check unavailable.' })
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unknown error'
+    sendJson(res, 503, {
+      ok: false,
+      error: `Supabase health check unavailable: ${message}`,
+    })
   }
 }

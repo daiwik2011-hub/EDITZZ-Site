@@ -97,7 +97,11 @@ export async function supabaseRestRequest(
   const { url, secretKey } = getSupabaseConfig()
   const headers = new Headers(init.headers)
   headers.set('apikey', secretKey)
-  headers.set('Authorization', `Bearer ${secretKey}`)
+  if (secretKey.startsWith('eyJ')) {
+    headers.set('Authorization', `Bearer ${secretKey}`)
+  } else {
+    headers.delete('Authorization')
+  }
   if (!headers.has('Content-Type') && init.body !== undefined) {
     headers.set('Content-Type', 'application/json')
   }
@@ -106,6 +110,40 @@ export async function supabaseRestRequest(
     ...init,
     headers,
   })
+}
+
+export async function readSupabaseError(
+  response: Response,
+): Promise<{ status: number; message: string }> {
+  const status = response.status
+  let raw = ''
+  try {
+    raw = (await response.text()).trim()
+  } catch {
+    return { status, message: response.statusText || 'Failed to read Supabase error body' }
+  }
+
+  if (!raw) {
+    return { status, message: response.statusText || 'Empty error response from Supabase' }
+  }
+
+  try {
+    const parsed = JSON.parse(raw) as unknown
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      const record = parsed as Record<string, unknown>
+      const parts = ['message', 'error_description', 'error', 'hint', 'details']
+        .map((key) => record[key])
+        .filter((value): value is string => typeof value === 'string' && value.trim().length > 0)
+        .map((value) => value.trim())
+      if (parts.length > 0) {
+        return { status, message: parts.join(' — ') }
+      }
+    }
+  } catch {
+    // Non-JSON error body; fall back to raw text
+  }
+
+  return { status, message: raw }
 }
 
 export function maskEmail(email: string): string {

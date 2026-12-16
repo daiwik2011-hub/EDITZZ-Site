@@ -4,6 +4,7 @@ import {
   type LicenseRow,
   maskEmail,
   readJsonBody,
+  readSupabaseError,
   rejectMethod,
   sendJson,
   supabaseRestRequest,
@@ -43,9 +44,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     const response = await supabaseRestRequest(query, { method: 'GET' })
 
     if (!response.ok) {
+      const detail = await readSupabaseError(response)
       sendJson(res, 502, {
         valid: false,
-        error: 'Unable to verify license right now. Please try again.',
+        status: detail.status,
+        error: `Unable to verify license right now (${detail.status}): ${detail.message}`,
+        details: detail.message,
       })
       return
     }
@@ -77,10 +81,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       plan: row.plan || 'pro',
       emailMasked: maskEmail(row.email),
     })
-  } catch {
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unknown error'
     sendJson(res, 500, {
       valid: false,
-      error: 'License verification service is unavailable.',
+      error: `License verification service is unavailable: ${message}`,
     })
   }
 }
