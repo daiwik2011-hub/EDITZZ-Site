@@ -24,63 +24,126 @@ const QUICK_START_STEPS = [
   '3. Drop clips + a music track and export locally.',
 ]
 
+function encodePowerShellUtf16LeBase64(script: string): string {
+  const bytes = new Uint8Array(script.length * 2)
+  for (let i = 0; i < script.length; i += 1) {
+    const codeUnit = script.charCodeAt(i)
+    bytes[i * 2] = codeUnit & 0xff
+    bytes[i * 2 + 1] = (codeUnit >> 8) & 0xff
+  }
+
+  let binary = ''
+  for (let i = 0; i < bytes.length; i += 1) {
+    binary += String.fromCharCode(bytes[i])
+  }
+  return btoa(binary)
+}
+
 function buildWindowsInstallerBat(
   downloadUrl: string,
   createShortcut: boolean,
   pinStartMenu: boolean,
 ): string {
-  const tryBody = [
-    "Write-Host 'Preparing EDITZZ v2.0 Studio directory...' -ForegroundColor Cyan",
-    'New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null',
-    "Write-Host ('Downloading EDITZZ Studio from ' + $ReleaseUrl + '...') -ForegroundColor Cyan",
-    'Invoke-WebRequest -Uri $ReleaseUrl -OutFile $ZipPath -UseBasicParsing',
-    "Write-Host ('Extracting archive to ' + $InstallDir + '...') -ForegroundColor Cyan",
-    'Expand-Archive -Path $ZipPath -DestinationPath $InstallDir -Force',
-    'Remove-Item -Path $ZipPath -Force -ErrorAction SilentlyContinue',
-    "$ExePath = Join-Path $InstallDir 'EDITZZ.exe'",
-    "$BatPath = Join-Path $InstallDir 'Launch_EDITZZ.bat'",
-    '$Target = $null',
-    "if (Test-Path $ExePath) { $Target = $ExePath } elseif (Test-Path $BatPath) { $Target = $BatPath } else { $Found = Get-ChildItem -Path $InstallDir -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq 'EDITZZ.exe' } | Select-Object -First 1; if (-not $Found) { $Found = Get-ChildItem -Path $InstallDir -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq 'Launch_EDITZZ.bat' } | Select-Object -First 1 }; if ($Found) { $Target = $Found.FullName } }",
-    "if (-not $Target) { throw ('Extracted archive does not contain EDITZZ.exe or Launch_EDITZZ.bat in ' + $InstallDir) }",
-    '$WorkingDir = Split-Path -Parent $Target',
-    '$Wsh = New-Object -ComObject WScript.Shell',
-    "if ($CreateDesktopShortcut) { $DesktopLink = Join-Path ([Environment]::GetFolderPath('Desktop')) 'EDITZZ.lnk'; $Shortcut = $Wsh.CreateShortcut($DesktopLink); $Shortcut.TargetPath = $Target; $Shortcut.WorkingDirectory = $WorkingDir; if ($Target -like '*.exe') { $Shortcut.IconLocation = ($Target + ',0') }; $Shortcut.Save(); Write-Host 'Desktop shortcut created.' -ForegroundColor Green }",
-    "if ($PinStartMenu) { $ProgramsDir = Join-Path ([Environment]::GetFolderPath('Programs')) 'EDITZZ'; New-Item -ItemType Directory -Force -Path $ProgramsDir | Out-Null; $StartLink = Join-Path $ProgramsDir 'EDITZZ.lnk'; $Shortcut = $Wsh.CreateShortcut($StartLink); $Shortcut.TargetPath = $Target; $Shortcut.WorkingDirectory = $WorkingDir; if ($Target -like '*.exe') { $Shortcut.IconLocation = ($Target + ',0') }; $Shortcut.Save(); Write-Host 'Start Menu shortcut created.' -ForegroundColor Green }",
-    "Write-Host 'Launching EDITZZ Studio...' -ForegroundColor Green",
-    'Start-Process -FilePath $Target -WorkingDirectory $WorkingDir',
-  ].join('; ')
+  const psScript = `$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-  const catchBody = [
-    "Write-Host ''",
-    "Write-Host ('ERROR: ' + $_.Exception.Message) -ForegroundColor Red",
-    'exit 1',
-  ].join('; ')
+$ReleaseUrl = '${downloadUrl}'
+$CreateDesktopShortcut = $${createShortcut ? 'true' : 'false'}
+$PinStartMenu = $${pinStartMenu ? 'true' : 'false'}
+$InstallDir = Join-Path $env:LOCALAPPDATA 'EDITZZ'
+$ZipPath = Join-Path $env:TEMP 'EDITZZ-Setup-Windows.zip'
 
-  const psCommand = [
-    "$ErrorActionPreference = 'Stop'",
-    "$ProgressPreference = 'SilentlyContinue'",
-    '[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12',
-    `$ReleaseUrl = '${downloadUrl}'`,
-    `$CreateDesktopShortcut = $${createShortcut ? 'true' : 'false'}`,
-    `$PinStartMenu = $${pinStartMenu ? 'true' : 'false'}`,
-    "$InstallDir = Join-Path $env:LOCALAPPDATA 'EDITZZ'",
-    "$ZipPath = Join-Path $env:TEMP 'EDITZZ-Setup-Windows.zip'",
-    `try { ${tryBody} } catch { ${catchBody} }`,
-  ].join('; ')
+try {
+  Write-Host 'Preparing EDITZZ v2.0 Studio directory...' -ForegroundColor Cyan
+  New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
+
+  Write-Host "Downloading EDITZZ Studio from $ReleaseUrl..." -ForegroundColor Cyan
+  Invoke-WebRequest -Uri $ReleaseUrl -OutFile $ZipPath -UseBasicParsing
+
+  Write-Host "Extracting archive to $InstallDir..." -ForegroundColor Cyan
+  Expand-Archive -Path $ZipPath -DestinationPath $InstallDir -Force
+  Remove-Item -Path $ZipPath -Force -ErrorAction SilentlyContinue
+
+  $ExePath = Join-Path $InstallDir 'EDITZZ.exe'
+  $BatPath = Join-Path $InstallDir 'Launch_EDITZZ.bat'
+  $Target = $null
+
+  if (Test-Path $ExePath) {
+    $Target = $ExePath
+  } elseif (Test-Path $BatPath) {
+    $Target = $BatPath
+  } else {
+    $Found = Get-ChildItem -Path $InstallDir -Recurse -File -ErrorAction SilentlyContinue |
+      Where-Object { $_.Name -eq 'EDITZZ.exe' } |
+      Select-Object -First 1
+    if (-not $Found) {
+      $Found = Get-ChildItem -Path $InstallDir -Recurse -File -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -eq 'Launch_EDITZZ.bat' } |
+        Select-Object -First 1
+    }
+    if ($Found) {
+      $Target = $Found.FullName
+    }
+  }
+
+  if (-not $Target) {
+    throw "Extracted archive does not contain EDITZZ.exe or Launch_EDITZZ.bat in $InstallDir"
+  }
+
+  $WorkingDir = Split-Path -Parent $Target
+  $Wsh = New-Object -ComObject WScript.Shell
+
+  function New-EditzzShortcut([string]$ShortcutPath) {
+    $Shortcut = $Wsh.CreateShortcut($ShortcutPath)
+    $Shortcut.TargetPath = $Target
+    $Shortcut.WorkingDirectory = $WorkingDir
+    if ($Target -like '*.exe') {
+      $Shortcut.IconLocation = "$Target,0"
+    }
+    $Shortcut.Save()
+  }
+
+  if ($CreateDesktopShortcut) {
+    $DesktopLink = Join-Path ([Environment]::GetFolderPath('Desktop')) 'EDITZZ.lnk'
+    New-EditzzShortcut $DesktopLink
+    Write-Host 'Desktop shortcut created.' -ForegroundColor Green
+  }
+
+  if ($PinStartMenu) {
+    $ProgramsDir = Join-Path ([Environment]::GetFolderPath('Programs')) 'EDITZZ'
+    New-Item -ItemType Directory -Force -Path $ProgramsDir | Out-Null
+    $StartLink = Join-Path $ProgramsDir 'EDITZZ.lnk'
+    New-EditzzShortcut $StartLink
+    Write-Host 'Start Menu shortcut created.' -ForegroundColor Green
+  }
+
+  Write-Host 'Launching EDITZZ Studio...' -ForegroundColor Green
+  $Psi = New-Object System.Diagnostics.ProcessStartInfo
+  $Psi.FileName = $Target
+  $Psi.WorkingDirectory = $WorkingDir
+  $Psi.UseShellExecute = $true
+  [System.Diagnostics.Process]::Start($Psi) | Out-Null
+  exit 0
+} catch {
+  Write-Host ''
+  Write-Host $_.Exception.Message -ForegroundColor Red
+  exit 1
+}`
+
+  const encodedCommand = encodePowerShellUtf16LeBase64(psScript)
 
   return [
     '@echo off',
-    'setlocal',
     'title EDITZZ v2.0 Studio Installer',
     'echo Starting EDITZZ v2.0 Studio installer...',
-    `powershell -NoProfile -ExecutionPolicy Bypass -Command "${psCommand}"`,
-    'if %ERRORLEVEL% NEQ 0 (',
+    `powershell.exe -NoProfile -ExecutionPolicy Bypass -EncodedCommand ${encodedCommand}`,
+    'if errorlevel 1 (',
     '  echo.',
     '  echo EDITZZ installation failed. See the error message above.',
     '  pause',
-    '  exit /b %ERRORLEVEL%',
+    '  exit /b 1',
     ')',
-    'endlocal',
     '',
   ].join('\r\n')
 }
